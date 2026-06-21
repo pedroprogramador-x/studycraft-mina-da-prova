@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="StudyCraft: Mina da Prova - jogo de revisão baseado nos materiais de estudo.">
+  <title>StudyCraft: Mina da Prova</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="data/questions.js" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+  <main class="app-shell">
+    <section id="start-screen" class="screen start-screen" aria-labelledby="game-title">
+      <div class="start-hero">
+        <div class="hero-copy">
+          <div class="brand-block" aria-hidden="true">⛏️</div>
+          <p class="eyebrow">Uma aventura de revisão</p>
+          <h1 id="game-title">StudyCraft:<br><span>Mina da Prova</span></h1>
+          <p class="intro">Desça pela mina, quebre blocos de conhecimento e encare o Boss da matéria antes da prova.</p>
+
+          <div class="start-rules" aria-label="Resumo das regras">
+            <span>❤️ 3 vidas</span>
+            <span>🧱 10 blocos</span>
+            <span>👹 Boss final</span>
+            <span>💡 Correção comentada</span>
+          </div>
+        </div>
+
+        <div class="mine-preview" aria-hidden="true">
+          <div class="mine-preview-header">
+            <span>PROFUNDIDADE</span>
+            <strong>NÍVEL PROVA</strong>
+          </div>
+          <div class="mine-tunnel">
+            <span class="preview-block preview-stone">⛏️</span>
+            <span class="preview-block preview-wood">🪵</span>
+            <span class="preview-block preview-iron">⛓️</span>
+            <span class="preview-block preview-gold">★</span>
+            <span class="preview-block preview-diamond">◆</span>
+            <span class="preview-boss">👹</span>
+          </div>
+          <p>Cada resposta certa abre o próximo caminho.</p>
+        </div>
+      </div>
+
+      <section class="mode-picker" aria-labelledby="mode-title">
+        <div class="mode-picker-heading">
+          <p class="eyebrow">Escolha o modo</p>
+          <h2 id="mode-title">Qual será o desafio de hoje?</h2>
+        </div>
+        <div class="mode-options" role="group" aria-label="Modos de jogo">
+          <button class="mode-card is-selected" type="button" data-game-mode="mine" aria-pressed="true">
+            <span class="mode-icon" aria-hidden="true">⛏️</span>
+            <span><strong>Mina da Prova</strong><small>Minere XP, recursos e enfrente o Boss.</small></span>
+          </button>
+          <button class="mode-card mode-card-cup" type="button" data-game-mode="cup" aria-pressed="false">
+            <span class="mode-icon" aria-hidden="true">⚽</span>
+            <span><strong>Copa da Revisão</strong><small>Marque gols respondendo 10 questões.</small></span>
+          </button>
+          <button class="mode-card mode-card-shooter" type="button" data-game-mode="shooter" aria-pressed="false">
+            <span class="mode-icon" aria-hidden="true">🎯</span>
+            <span><strong>Quiz Shooter</strong><small>Elimine bugs com respostas certeiras.</small></span>
+          </button>
+          <button class="mode-card mode-card-review" type="button" data-game-mode="review" aria-pressed="false">
+            <span class="mode-icon" aria-hidden="true">🧠</span>
+            <span><strong>Revisão dos Erros</strong><small>Domine as questões que ainda estão pendentes.</small></span>
+          </button>
+        </div>
+        <p id="mode-description" class="mode-description">Quebre 10 blocos e encare o Boss da matéria.</p>
+      </section>
+
+      <div class="start-panel">
+        <div class="start-control">
+          <label id="subject-label" for="subject-select">Escolha a mina que deseja explorar</label>
+          <select id="subject-select"></select>
+        </div>
+        <div class="start-actions">
+          <button id="progress-button" class="button button-secondary button-large" type="button">
+            <span>Meu progresso</span>
+            <span aria-hidden="true">📊</span>
+          </button>
+          <button id="start-button" class="button button-primary button-large" type="button">
+            <span id="start-button-label">Iniciar mineração</span>
+            <span id="start-button-icon" aria-hidden="true">⛏️</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="reward-legend" aria-label="Legenda de recompensas">
+        <span><i class="legend-swatch swatch-wood"></i> Fácil · madeira</span>
+        <span><i class="legend-swatch swatch-iron"></i> Média · ferro</span>
+        <span><i class="legend-swatch swatch-gold"></i> XP · ouro</span>
+        <span><i class="legend-swatch swatch-diamond"></i> Difícil · diamante</span>
+      </div>
+    </section>
+
+    <section id="progress-screen" class="screen progress-screen" hidden aria-labelledby="progress-title">
+      <header class="progress-header">
+        <div>
+          <p class="eyebrow">Perfil local</p>
+          <h2 id="progress-title">Meu progresso</h2>
+          <p>Estatísticas salvas somente neste navegador.</p>
+        </div>
+        <button id="progress-back-button" class="button button-ghost" type="button">Voltar ao menu</button>
+      </header>
+
+      <div class="progress-summary-grid">
+        <article class="progress-summary-card">
+          <span>XP acumulado</span>
+          <strong id="progress-total-xp">0</strong>
+          <small>somado no modo Mina</small>
+        </article>
+        <article class="progress-summary-card">
+          <span>Matérias jogadas</span>
+          <strong id="progress-subjects-count">0</strong>
+          <small id="progress-subjects-list">Nenhuma ainda</small>
+        </article>
+        <article class="progress-summary-card">
+          <span>Aproveitamento geral</span>
+          <strong id="progress-overall-rate">0%</strong>
+          <small id="progress-answer-count">0 respostas</small>
+        </article>
+      </div>
+
+      <section class="progress-panel" aria-labelledby="progress-resources-title">
+        <div class="progress-section-heading">
+          <div><p class="eyebrow">Inventário permanente</p><h3 id="progress-resources-title">Recursos coletados</h3></div>
+        </div>
+        <div class="progress-resources">
+          <span class="resource-wood">🪵 Madeira <strong id="progress-wood">0</strong></span>
+          <span class="resource-iron">⛓️ Ferro <strong id="progress-iron">0</strong></span>
+          <span class="resource-diamond">💎 Diamante <strong id="progress-diamond">0</strong></span>
+        </div>
+      </section>
+
+      <section class="progress-panel" aria-labelledby="best-scores-title">
+        <div class="progress-section-heading">
+          <div><p class="eyebrow">Recordes</p><h3 id="best-scores-title">Melhor pontuação por modo</h3></div>
+        </div>
+        <div class="best-score-grid">
+          <article><span>⛏️ Mina da Prova</span><strong id="best-mine-score">—</strong><small>XP em uma expedição</small></article>
+          <article><span>⚽ Copa da Revisão</span><strong id="best-cup-score">—</strong><small>gols em uma partida</small></article>
+          <article><span>🎯 Quiz Shooter</span><strong id="best-shooter-score">—</strong><small>acertos em uma missão</small></article>
+        </div>
+      </section>
+
+      <div class="strength-grid">
+        <article class="strength-card is-strong">
+          <span>Matéria mais forte</span>
+          <strong id="strongest-subject">Aguardando partidas</strong>
+          <small id="strongest-rate">Responda algumas questões</small>
+        </article>
+        <article class="strength-card is-weak">
+          <span>Matéria para reforçar</span>
+          <strong id="weakest-subject">Aguardando partidas</strong>
+          <small id="weakest-rate">Seus erros aparecerão aqui</small>
+        </article>
+      </div>
+
+      <section class="progress-panel" aria-labelledby="subject-performance-title">
+        <div class="progress-section-heading">
+          <div><p class="eyebrow">Por matéria</p><h3 id="subject-performance-title">Desempenho detalhado</h3></div>
+        </div>
+        <div id="subject-performance-list" class="subject-performance-list"></div>
+      </section>
+
+      <section class="progress-panel" aria-labelledby="error-topics-title">
+        <div class="progress-section-heading">
+          <div><p class="eyebrow">Prioridades de revisão</p><h3 id="error-topics-title">Temas com mais erros</h3></div>
+        </div>
+        <div id="error-topics-list" class="error-ranking-list"></div>
+      </section>
+
+      <section class="progress-panel" aria-labelledby="saved-mistakes-title">
+        <div class="progress-section-heading">
+          <div><p class="eyebrow">Histórico</p><h3 id="saved-mistakes-title">Questões erradas recorrentes</h3></div>
+        </div>
+        <div id="saved-mistakes-list" class="saved-mistakes-list"></div>
+      </section>
+
+      <div class="progress-actions">
+        <button id="clear-progress-button" class="button button-danger" type="button">Limpar progresso</button>
+        <button id="progress-menu-button" class="button button-primary" type="button">Voltar ao menu</button>
+      </div>
+    </section>
+
+    <section id="review-result-screen" class="screen review-result-screen" hidden aria-labelledby="review-result-title">
+      <div class="review-result-icon" aria-hidden="true">🧠</div>
+      <p class="eyebrow">Revisão concluída</p>
+      <h2 id="review-result-title">Mapa dos erros atualizado</h2>
+      <p id="review-result-message" class="result-message"></p>
+
+      <div class="review-result-grid">
+        <article class="result-stat review-corrected-stat">
+          <span>Questões corrigidas</span>
+          <strong id="review-corrected-total">0</strong>
+        </article>
+        <article class="result-stat review-pending-stat">
+          <span>Ainda precisa revisar</span>
+          <strong id="review-pending-total">0</strong>
+        </article>
+      </div>
+
+      <section class="review-result-panel" aria-labelledby="review-corrected-title">
+        <h3 id="review-corrected-title">Questões dominadas nesta revisão</h3>
+        <div id="review-corrected-list" class="review-corrected-list"></div>
+      </section>
+
+      <section class="review-result-panel" aria-labelledby="review-topics-title">
+        <h3 id="review-topics-title">Temas mais problemáticos</h3>
+        <div id="review-problem-topics" class="review-problem-topics"></div>
+      </section>
+
+      <div class="result-actions">
+        <button id="review-retry-button" class="button button-review" type="button">Revisar pendentes novamente</button>
+        <button id="review-menu-button" class="button button-secondary" type="button">Voltar ao menu</button>
+      </div>
+    </section>
+
+    <section id="game-screen" class="screen game-screen" hidden aria-labelledby="question-title">
+      <header class="game-header">
+        <div>
+          <p id="game-eyebrow" class="eyebrow">Explorando</p>
+          <h2 id="current-subject">Matéria</h2>
+        </div>
+        <button id="quit-button" class="button button-ghost" type="button">Sair</button>
+      </header>
+
+      <div class="hud" aria-label="Status da partida">
+        <div class="hud-item hud-life">
+          <div class="hud-value-row">
+            <span class="hud-label">Vida</span>
+            <strong id="lives-value" aria-label="3 vidas">❤️ ❤️ ❤️</strong>
+          </div>
+          <div class="mini-meter life-meter" aria-hidden="true">
+            <div id="life-bar" class="mini-meter-fill"></div>
+          </div>
+        </div>
+        <div class="hud-item hud-xp">
+          <div class="hud-value-row">
+            <span class="hud-label">XP</span>
+            <strong id="xp-value">0</strong>
+          </div>
+          <div class="mini-meter xp-meter" aria-hidden="true">
+            <div id="xp-bar" class="mini-meter-fill"></div>
+          </div>
+        </div>
+        <div class="hud-item">
+          <span id="phase-label" class="hud-label">Fase</span>
+          <strong id="phase-value">1/10</strong>
+        </div>
+      </div>
+
+      <div id="resources-bar" class="resources-bar" aria-label="Recursos coletados">
+        <span class="resource-pill resource-wood">🪵 Madeira <strong id="wood-value">0</strong></span>
+        <span class="resource-pill resource-iron">⛓️ Ferro <strong id="iron-value">0</strong></span>
+        <span class="resource-pill resource-diamond">💎 Diamante <strong id="diamond-value">0</strong></span>
+      </div>
+
+      <div class="progress-track" aria-hidden="true">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+
+      <article class="question-card">
+        <div class="question-meta">
+          <span id="topic-badge" class="badge badge-topic">Tema</span>
+          <span id="difficulty-badge" class="badge">Dificuldade</span>
+        </div>
+
+        <div class="block-row">
+          <div id="block-icon" class="mine-block block-wood" aria-hidden="true">⛏️</div>
+          <div>
+            <p id="block-label" class="block-label">Bloco atual</p>
+            <h3 id="question-title">Pergunta</h3>
+          </div>
+        </div>
+
+        <div id="options-list" class="options-list" aria-label="Alternativas"></div>
+
+        <div id="feedback-panel" class="feedback-panel" aria-live="polite" hidden>
+          <strong id="feedback-title"></strong>
+          <p id="feedback-explanation"></p>
+        </div>
+
+        <button id="next-button" class="button button-primary next-button" type="button" hidden>
+          Próximo bloco <span aria-hidden="true">→</span>
+        </button>
+      </article>
+    </section>
+
+    <section id="boss-screen" class="screen boss-screen" hidden aria-labelledby="boss-name">
+      <header class="boss-header">
+        <div>
+          <p class="eyebrow">Boss da Prova</p>
+          <h2 id="boss-name">Boss da matéria</h2>
+          <p id="boss-subject" class="boss-subject"></p>
+        </div>
+        <span id="boss-question-counter" class="boss-counter">Ataque 1</span>
+      </header>
+
+      <section class="boss-arena" aria-label="Status da batalha">
+        <div class="boss-avatar" aria-hidden="true">👹</div>
+        <div class="boss-status">
+          <div class="health-heading">
+            <strong>Vida do Boss</strong>
+            <span id="boss-health-value">3/3</span>
+          </div>
+          <div class="health-track boss-health-track">
+            <div id="boss-health-bar" class="health-bar"></div>
+          </div>
+          <div class="player-health-row">
+            <span>Vida do jogador</span>
+            <strong id="boss-player-lives" aria-label="3 vidas">❤️ ❤️ ❤️</strong>
+          </div>
+          <p class="boss-note">Suas vidas foram restauradas para a batalha final.</p>
+        </div>
+      </section>
+
+      <article class="question-card boss-question-card">
+        <div class="question-meta">
+          <span id="boss-topic-badge" class="badge badge-topic">Tema</span>
+          <span id="boss-difficulty-badge" class="badge">Dificuldade</span>
+        </div>
+
+        <div class="block-row">
+          <div id="boss-attack-icon" class="mine-block boss-attack-icon block-gold" aria-hidden="true">⚔️</div>
+          <div>
+            <p class="block-label">Desafio do Boss</p>
+            <h3 id="boss-question-title">Pergunta do Boss</h3>
+          </div>
+        </div>
+
+        <div id="boss-options-list" class="options-list" aria-label="Alternativas do Boss"></div>
+
+        <div id="boss-feedback-panel" class="feedback-panel" aria-live="polite" hidden>
+          <strong id="boss-feedback-title"></strong>
+          <p id="boss-feedback-explanation"></p>
+        </div>
+
+        <button id="boss-next-button" class="button button-primary next-button" type="button" hidden>
+          Próximo ataque <span aria-hidden="true">→</span>
+        </button>
+      </article>
+    </section>
+
+    <section id="cup-screen" class="screen cup-screen" hidden aria-labelledby="cup-question-title">
+      <header class="game-header cup-game-header">
+        <div>
+          <p class="eyebrow">Copa da Revisão</p>
+          <h2 id="cup-current-subject">Matéria</h2>
+        </div>
+        <button id="cup-quit-button" class="button button-ghost" type="button">Sair</button>
+      </header>
+
+      <section class="cup-scoreboard" aria-label="Placar da partida">
+        <div class="score-team">
+          <span id="cup-team-name">Time da matéria</span>
+          <strong id="cup-player-score">0</strong>
+        </div>
+        <div class="score-center">
+          <span>PARTIDA</span>
+          <strong>×</strong>
+          <small id="cup-round-value">Questão 1/10</small>
+        </div>
+        <div class="score-team score-team-away">
+          <strong id="cup-opponent-score">0</strong>
+          <span>Prova United</span>
+        </div>
+      </section>
+
+      <div class="cup-progress" aria-hidden="true">
+        <div id="cup-progress-bar" class="cup-progress-ball"><span>⚽</span></div>
+      </div>
+
+      <article class="question-card cup-question-card">
+        <div class="question-meta">
+          <span id="cup-topic-badge" class="badge badge-topic">Tema</span>
+          <span id="cup-difficulty-badge" class="badge">Dificuldade</span>
+        </div>
+
+        <div class="block-row">
+          <div id="cup-ball-icon" class="cup-ball" aria-hidden="true">⚽</div>
+          <div>
+            <p class="block-label">Chance de gol</p>
+            <h3 id="cup-question-title">Pergunta</h3>
+          </div>
+        </div>
+
+        <div id="cup-options-list" class="options-list" aria-label="Alternativas"></div>
+
+        <div id="cup-feedback-panel" class="feedback-panel" aria-live="polite" hidden>
+          <strong id="cup-feedback-title"></strong>
+          <p id="cup-feedback-explanation"></p>
+        </div>
+
+        <button id="cup-next-button" class="button button-cup next-button" type="button" hidden>
+          Próxima jogada <span aria-hidden="true">→</span>
+        </button>
+      </article>
+    </section>
+
+    <section id="shooter-screen" class="screen shooter-screen" hidden aria-labelledby="shooter-question-title">
+      <header class="game-header shooter-game-header">
+        <div>
+          <p class="eyebrow">Quiz Shooter</p>
+          <h2 id="shooter-current-subject">Matéria</h2>
+        </div>
+        <button id="shooter-quit-button" class="button button-ghost" type="button">Sair</button>
+      </header>
+
+      <section class="shooter-arena" aria-label="Arena do confronto">
+        <div class="combatant-card player-combatant">
+          <div class="combatant-heading"><span>Jogador</span><strong id="shooter-player-lives" aria-label="3 vidas">❤️ ❤️ ❤️</strong></div>
+          <div class="shooter-health-track"><div id="shooter-player-health-bar" class="shooter-health-bar player-bar"></div></div>
+          <small>Firewall de conhecimento</small>
+        </div>
+
+        <div class="arena-center" aria-hidden="true">
+          <span id="shooter-reticle">◎</span>
+          <small>RESPONDA PARA ATACAR</small>
+        </div>
+
+        <div class="combatant-card enemy-combatant">
+          <div id="shooter-enemy-icon" class="enemy-avatar" aria-hidden="true">👾</div>
+          <div class="enemy-data">
+            <div class="combatant-heading"><span id="shooter-enemy-name">Bug Conceitual</span><strong id="shooter-enemy-health-value">1/1</strong></div>
+            <div class="shooter-health-track"><div id="shooter-enemy-health-bar" class="shooter-health-bar enemy-bar"></div></div>
+            <small id="shooter-phase-value">Inimigo 1/5</small>
+          </div>
+        </div>
+      </section>
+
+      <article class="question-card shooter-question-card">
+        <div class="question-meta">
+          <span id="shooter-topic-badge" class="badge badge-topic">Tema</span>
+          <span id="shooter-difficulty-badge" class="badge">Dificuldade</span>
+        </div>
+
+        <div class="block-row">
+          <div id="shooter-target-icon" class="target-module" aria-hidden="true">⌖</div>
+          <div>
+            <p class="block-label">Sistema de ataque</p>
+            <h3 id="shooter-question-title">Pergunta</h3>
+          </div>
+        </div>
+
+        <div id="shooter-options-list" class="options-list" aria-label="Alternativas"></div>
+
+        <div id="shooter-feedback-panel" class="feedback-panel" aria-live="polite" hidden>
+          <strong id="shooter-feedback-title"></strong>
+          <p id="shooter-feedback-explanation"></p>
+        </div>
+
+        <button id="shooter-next-button" class="button button-shooter next-button" type="button" hidden>
+          Próximo ataque <span aria-hidden="true">→</span>
+        </button>
+      </article>
+    </section>
+
+    <section id="shooter-result-screen" class="screen shooter-result-screen" hidden aria-labelledby="shooter-result-title">
+      <div id="shooter-result-icon" class="shooter-result-icon" aria-hidden="true">🛡️</div>
+      <p class="eyebrow">Missão encerrada</p>
+      <h2 id="shooter-result-title">Relatório do Quiz Shooter</h2>
+      <div id="shooter-result-status" class="shooter-result-status">Sistema protegido</div>
+      <p id="shooter-result-message" class="result-message"></p>
+
+      <div class="result-grid shooter-result-grid">
+        <div class="result-stat"><span>Inimigos vencidos</span><strong id="shooter-enemies-total">0/5</strong></div>
+        <div class="result-stat"><span>Acertos</span><strong id="shooter-correct-total">0</strong></div>
+        <div class="result-stat"><span>Precisão</span><strong id="shooter-accuracy">0%</strong></div>
+      </div>
+
+      <section class="mistakes-section" aria-labelledby="shooter-mistakes-title">
+        <h3 id="shooter-mistakes-title">Falhas para analisar</h3>
+        <div id="shooter-mistakes-list" class="mistakes-list"></div>
+      </section>
+
+      <div class="result-actions">
+        <button id="shooter-play-again-button" class="button button-shooter" type="button">Reiniciar missão</button>
+        <button id="shooter-menu-button" class="button button-secondary" type="button">Voltar ao menu</button>
+      </div>
+    </section>
+
+    <section id="cup-result-screen" class="screen cup-result-screen" hidden aria-labelledby="cup-result-title">
+      <p class="eyebrow">Apito final</p>
+      <h2 id="cup-result-title">Resultado da Copa</h2>
+
+      <section class="final-scoreboard" aria-label="Placar final">
+        <div>
+          <span id="cup-final-team">Time da matéria</span>
+          <strong id="cup-final-player-score">0</strong>
+        </div>
+        <span class="final-score-divider">×</span>
+        <div>
+          <strong id="cup-final-opponent-score">0</strong>
+          <span>Prova United</span>
+        </div>
+      </section>
+
+      <div id="cup-result-status" class="cup-result-status">Resultado</div>
+      <p id="cup-result-message" class="result-message"></p>
+
+      <div class="result-grid cup-result-grid">
+        <div class="result-stat"><span>Acertos</span><strong id="cup-correct-total">0</strong></div>
+        <div class="result-stat"><span>Erros</span><strong id="cup-wrong-total">0</strong></div>
+        <div class="result-stat"><span>Aproveitamento</span><strong id="cup-percentage">0%</strong></div>
+      </div>
+
+      <section class="mistakes-section" aria-labelledby="cup-mistakes-title">
+        <h3 id="cup-mistakes-title">Jogadas para rever</h3>
+        <div id="cup-mistakes-list" class="mistakes-list"></div>
+      </section>
+
+      <div class="result-actions">
+        <button id="cup-play-again-button" class="button button-cup" type="button">Nova partida</button>
+        <button id="cup-menu-button" class="button button-secondary" type="button">Voltar ao menu</button>
+      </div>
+    </section>
+
+    <section id="result-screen" class="screen result-screen" hidden aria-labelledby="result-title">
+      <div id="result-icon" class="result-icon" aria-hidden="true">🏆</div>
+      <p class="eyebrow">Expedição concluída</p>
+      <h2 id="result-title">Resultado da mineração</h2>
+      <p id="result-message" class="result-message"></p>
+
+      <div class="result-grid">
+        <div class="result-stat">
+          <span>Acertos</span>
+          <strong id="correct-total">0</strong>
+        </div>
+        <div class="result-stat">
+          <span>Erros</span>
+          <strong id="wrong-total">0</strong>
+        </div>
+        <div class="result-stat">
+          <span>XP total</span>
+          <strong id="xp-total">0</strong>
+        </div>
+      </div>
+
+      <section class="result-resources" aria-labelledby="resources-title">
+        <h3 id="resources-title">Recursos coletados</h3>
+        <div class="resource-cards">
+          <span class="resource-wood">🪵 <strong id="final-wood">0</strong> madeira</span>
+          <span class="resource-iron">⛓️ <strong id="final-iron">0</strong> ferro</span>
+          <span class="resource-diamond">💎 <strong id="final-diamond">0</strong> diamante</span>
+        </div>
+      </section>
+
+      <section class="mistakes-section" aria-labelledby="mistakes-title">
+        <h3 id="mistakes-title">Blocos que precisam de outra tentativa</h3>
+        <div id="mistakes-list" class="mistakes-list"></div>
+      </section>
+
+      <div class="result-actions">
+        <button id="play-again-button" class="button button-primary" type="button">Jogar novamente</button>
+        <button id="review-button" class="button button-secondary" type="button">Revisar apenas as erradas</button>
+      </div>
+    </section>
+  </main>
+
+  <noscript>Ative o JavaScript para jogar StudyCraft: Mina da Prova.</noscript>
+</body>
+</html>
