@@ -2,11 +2,22 @@
   "use strict";
 
   const GAME_LENGTH = 10;
+  const FINAL_EXAM_LENGTH = 20;
   const STARTING_LIVES = 3;
   const BOSS_MAX_HEALTH = 3;
+  const BOSS_QUESTION_LIMIT = BOSS_MAX_HEALTH + STARTING_LIVES - 1;
   const PROGRESS_STORAGE_KEY = "studycraft-progress-v1";
   const RESOURCE_KEYS = ["wood", "iron", "diamond"];
-  const TRACKED_MODES = ["mine", "cup", "shooter"];
+  const TRACKED_MODES = ["mine", "cup", "shooter", "final"];
+  const QUESTION_HISTORY_MODES = ["mine", "boss", "cup", "shooter", "review", "final"];
+  const QUESTION_HISTORY_LIMITS = {
+    mine: 50,
+    boss: 50,
+    cup: 50,
+    shooter: 50,
+    review: 50,
+    final: 100
+  };
 
   const REWARDS = {
     "fácil": { xp: 10, resource: "wood", label: "madeira", icon: "🪵", className: "easy" },
@@ -29,6 +40,8 @@
     { name: "Pegadinha da Questão", icon: "◇", maxHealth: 1 },
     { name: "Mini-Boss da Revisão", icon: "👾", maxHealth: 2, isBoss: true }
   ];
+  const SHOOTER_QUESTION_LIMIT = SHOOTER_ENEMIES.reduce((total, enemy) => total + enemy.maxHealth, 0)
+    + STARTING_LIVES - 1;
 
   const elements = {
     startScreen: document.querySelector("#start-screen"),
@@ -39,6 +52,7 @@
     cupResultScreen: document.querySelector("#cup-result-screen"),
     shooterScreen: document.querySelector("#shooter-screen"),
     shooterResultScreen: document.querySelector("#shooter-result-screen"),
+    finalResultScreen: document.querySelector("#final-result-screen"),
     progressScreen: document.querySelector("#progress-screen"),
     reviewResultScreen: document.querySelector("#review-result-screen"),
     modeButtons: [...document.querySelectorAll("[data-game-mode]")],
@@ -60,6 +74,7 @@
     bestMineScore: document.querySelector("#best-mine-score"),
     bestCupScore: document.querySelector("#best-cup-score"),
     bestShooterScore: document.querySelector("#best-shooter-score"),
+    bestFinalScore: document.querySelector("#best-final-score"),
     strongestSubject: document.querySelector("#strongest-subject"),
     strongestRate: document.querySelector("#strongest-rate"),
     weakestSubject: document.querySelector("#weakest-subject"),
@@ -181,7 +196,14 @@
     shooterAccuracy: document.querySelector("#shooter-accuracy"),
     shooterMistakesList: document.querySelector("#shooter-mistakes-list"),
     shooterPlayAgainButton: document.querySelector("#shooter-play-again-button"),
-    shooterMenuButton: document.querySelector("#shooter-menu-button")
+    shooterMenuButton: document.querySelector("#shooter-menu-button"),
+    finalResultMessage: document.querySelector("#final-result-message"),
+    finalExamCorrect: document.querySelector("#final-exam-correct"),
+    finalExamWrong: document.querySelector("#final-exam-wrong"),
+    finalExamPercentage: document.querySelector("#final-exam-percentage"),
+    finalExamMistakesList: document.querySelector("#final-exam-mistakes-list"),
+    finalExamPlayAgainButton: document.querySelector("#final-exam-play-again-button"),
+    finalExamMenuButton: document.querySelector("#final-exam-menu-button")
   };
 
   let selectedMode = "mine";
@@ -202,6 +224,7 @@
   let currentMistakes = [];
   let lastMistakes = [];
   let reviewMode = false;
+  let finalMode = false;
   let reviewCorrectedQuestions = [];
   let bossOutcome = null;
   let cupQuestions = [];
@@ -226,15 +249,20 @@
     return { wood: 0, iron: 0, diamond: 0 };
   }
 
+  function createEmptyQuestionHistory() {
+    return Object.fromEntries(QUESTION_HISTORY_MODES.map((mode) => [mode, {}]));
+  }
+
   function createEmptyProgress() {
     return {
-      version: 1,
+      version: 2,
       totalXp: 0,
       subjectsPlayed: [],
       resources: createEmptyResources(),
-      bestScores: { mine: 0, cup: 0, shooter: 0 },
+      bestScores: { mine: 0, cup: 0, shooter: 0, final: 0 },
       subjects: {},
-      wrongQuestions: {}
+      wrongQuestions: {},
+      recentQuestions: createEmptyQuestionHistory()
     };
   }
 
@@ -255,7 +283,7 @@
     const normalized = {
       correct: toNonNegativeNumber(stats.correct),
       wrong: toNonNegativeNumber(stats.wrong),
-      plays: { mine: 0, cup: 0, shooter: 0 },
+      plays: { mine: 0, cup: 0, shooter: 0, final: 0 },
       topics: {}
     };
 
@@ -302,6 +330,34 @@
     return normalized;
   }
 
+  function normalizeQuestionHistory(savedHistory) {
+    const normalized = createEmptyQuestionHistory();
+
+    QUESTION_HISTORY_MODES.forEach((mode) => {
+      Object.entries(savedHistory?.[mode] || {}).forEach(([subject, ids]) => {
+        if (!Array.isArray(ids)) {
+          return;
+        }
+
+        const uniqueIds = [];
+        const seen = new Set();
+
+        [...ids].reverse().forEach((id) => {
+          if (typeof id === "string" && id && !seen.has(id)) {
+            seen.add(id);
+            uniqueIds.push(id);
+          }
+        });
+
+        normalized[mode][subject] = uniqueIds
+          .reverse()
+          .slice(-QUESTION_HISTORY_LIMITS[mode]);
+      });
+    });
+
+    return normalized;
+  }
+
   function normalizeProgress(saved) {
     const progress = createEmptyProgress();
 
@@ -331,6 +387,7 @@
     });
 
     progress.wrongQuestions = normalizeWrongQuestions(saved.wrongQuestions);
+    progress.recentQuestions = normalizeQuestionHistory(saved.recentQuestions);
 
     return progress;
   }
@@ -358,7 +415,7 @@
       playerProgress.subjects[subject] = {
         correct: 0,
         wrong: 0,
-        plays: { mine: 0, cup: 0, shooter: 0 },
+        plays: { mine: 0, cup: 0, shooter: 0, final: 0 },
         topics: {}
       };
     }
@@ -460,6 +517,7 @@
     elements.bestMineScore.textContent = playerProgress.bestScores.mine > 0 ? `${playerProgress.bestScores.mine} XP` : "—";
     elements.bestCupScore.textContent = playerProgress.bestScores.cup > 0 ? `${playerProgress.bestScores.cup}/10` : "—";
     elements.bestShooterScore.textContent = playerProgress.bestScores.shooter > 0 ? `${playerProgress.bestScores.shooter}/6` : "—";
+    elements.bestFinalScore.textContent = playerProgress.bestScores.final > 0 ? `${playerProgress.bestScores.final}/${FINAL_EXAM_LENGTH}` : "—";
 
     const rankedSubjects = [...subjectEntries].sort((a, b) => b.rate - a.rate || b.total - a.total);
     const strongest = rankedSubjects[0];
@@ -599,6 +657,62 @@
     return copy;
   }
 
+  function getRecentQuestionIds(mode, subject) {
+    return playerProgress.recentQuestions?.[mode]?.[subject] || [];
+  }
+
+  function createQuestionBag(pool, { mode, subject, count, excludeIds = [] }) {
+    const questionsById = new Map(
+      pool
+        .filter((question) => typeof question.id === "string" && question.id)
+        .map((question) => [question.id, question])
+    );
+    const excluded = new Set(excludeIds);
+    const recentIds = getRecentQuestionIds(mode, subject);
+    const recentSet = new Set(recentIds);
+    const available = shuffle(
+      [...questionsById.values()].filter((question) => !excluded.has(question.id) && !recentSet.has(question.id))
+    );
+    const selected = available.slice(0, count);
+    const selectedIds = new Set(selected.map((question) => question.id));
+
+    if (selected.length < count) {
+      const missing = count - selected.length;
+      const oldestRecent = recentIds
+        .map((id) => questionsById.get(id))
+        .filter((question) => question && !excluded.has(question.id) && !selectedIds.has(question.id));
+      const releaseWindow = oldestRecent.slice(0, Math.max(missing * 2, missing));
+
+      shuffle(releaseWindow).slice(0, missing).forEach((question) => {
+        selected.push(question);
+        selectedIds.add(question.id);
+      });
+    }
+
+    if (selected.length < count) {
+      const fallback = shuffle(
+        [...questionsById.values()].filter((question) => !excluded.has(question.id) && !selectedIds.has(question.id))
+      );
+      selected.push(...fallback.slice(0, count - selected.length));
+    }
+
+    return selected;
+  }
+
+  function recordQuestionUse(mode, question) {
+    if (!QUESTION_HISTORY_MODES.includes(mode) || !question?.id || !question.subject) {
+      return;
+    }
+
+    const modeHistory = playerProgress.recentQuestions[mode];
+    const current = modeHistory[question.subject] || [];
+    modeHistory[question.subject] = [
+      ...current.filter((id) => id !== question.id),
+      question.id
+    ].slice(-QUESTION_HISTORY_LIMITS[mode]);
+    saveProgress();
+  }
+
   function getSavedReviewQuestions(subject) {
     const bank = Array.isArray(window.questions) ? window.questions : [];
     const byId = new Map(bank.filter((question) => question.id).map((question) => [question.id, question]));
@@ -658,6 +772,7 @@
     elements.cupResultScreen.hidden = screen !== "cup-result";
     elements.shooterScreen.hidden = screen !== "shooter";
     elements.shooterResultScreen.hidden = screen !== "shooter-result";
+    elements.finalResultScreen.hidden = screen !== "final-result";
     elements.progressScreen.hidden = screen !== "progress";
     elements.reviewResultScreen.hidden = screen !== "review-result";
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -691,6 +806,12 @@
         button: "Iniciar missão",
         icon: "🎯"
       },
+      final: {
+        label: "Escolha a matéria do simulado",
+        description: `Responda ${FINAL_EXAM_LENGTH} questões com histórico separado das últimas 100 utilizadas.`,
+        button: "Iniciar simulado",
+        icon: "📝"
+      },
       review: {
         label: "Escolha uma matéria com erros salvos",
         description: "Responda somente às questões pendentes e retire da lista aquelas que dominar.",
@@ -706,6 +827,7 @@
     elements.startButton.classList.toggle("button-primary", mode === "mine");
     elements.startButton.classList.toggle("button-cup", mode === "cup");
     elements.startButton.classList.toggle("button-shooter", mode === "shooter");
+    elements.startButton.classList.toggle("button-final", mode === "final");
     elements.startButton.classList.toggle("button-review", mode === "review");
 
     if (mode === "review") {
@@ -728,6 +850,11 @@
 
     if (selectedMode === "review") {
       startSavedMistakeReview();
+      return;
+    }
+
+    if (selectedMode === "final") {
+      startFinalExam();
       return;
     }
 
@@ -787,17 +914,24 @@
 
     markSubjectPlayed(selectedSubject, "mine");
     reviewMode = false;
-    sessionQuestions = shuffle(subjectQuestions).slice(0, GAME_LENGTH);
+    finalMode = false;
+    sessionQuestions = createQuestionBag(subjectQuestions, {
+      mode: "mine",
+      subject: selectedSubject,
+      count: GAME_LENGTH
+    });
     prepareBossQuestions();
     startSession();
   }
 
   function prepareBossQuestions() {
-    const usedQuestions = new Set(sessionQuestions.map((question) => question.question));
     const eligible = subjectQuestions.filter((question) => question.difficulty !== "fácil");
-    const unseen = shuffle(eligible.filter((question) => !usedQuestions.has(question.question)));
-    const fallback = shuffle(eligible.filter((question) => usedQuestions.has(question.question)));
-    bossQuestions = [...unseen, ...fallback];
+    bossQuestions = createQuestionBag(eligible, {
+      mode: "boss",
+      subject: selectedSubject,
+      count: BOSS_QUESTION_LIMIT,
+      excludeIds: sessionQuestions.map((question) => question.id)
+    });
   }
 
   function startMistakeReview() {
@@ -806,10 +940,16 @@
     }
 
     reviewMode = true;
+    finalMode = false;
     selectedSubject = lastMistakes[0].question.subject;
-    sessionQuestions = shuffle([...new Map(
+    const reviewQuestions = [...new Map(
       lastMistakes.map((mistake) => [mistake.question.id || getWrongQuestionKey(mistake.question), mistake.question])
-    ).values()]);
+    ).values()];
+    sessionQuestions = createQuestionBag(reviewQuestions, {
+      mode: "review",
+      subject: selectedSubject,
+      count: reviewQuestions.length
+    });
     bossQuestions = [];
     startSession();
   }
@@ -823,8 +963,33 @@
     }
 
     reviewMode = true;
+    finalMode = false;
     selectedSubject = subject;
-    sessionQuestions = shuffle(savedQuestions);
+    sessionQuestions = createQuestionBag(savedQuestions, {
+      mode: "review",
+      subject: selectedSubject,
+      count: savedQuestions.length
+    });
+    bossQuestions = [];
+    startSession();
+  }
+
+  function startFinalExam() {
+    selectedSubject = elements.subjectSelect.value;
+    subjectQuestions = window.questions.filter((item) => item.subject === selectedSubject);
+
+    if (subjectQuestions.length < FINAL_EXAM_LENGTH) {
+      return;
+    }
+
+    markSubjectPlayed(selectedSubject, "final");
+    reviewMode = false;
+    finalMode = true;
+    sessionQuestions = createQuestionBag(subjectQuestions, {
+      mode: "final",
+      subject: selectedSubject,
+      count: FINAL_EXAM_LENGTH
+    });
     bossQuestions = [];
     startSession();
   }
@@ -923,8 +1088,14 @@
       return;
     }
 
+    reviewMode = false;
+    finalMode = false;
     markSubjectPlayed(selectedSubject, "cup");
-    cupQuestions = shuffle(subjectQuestions).slice(0, GAME_LENGTH);
+    cupQuestions = createQuestionBag(subjectQuestions, {
+      mode: "cup",
+      subject: selectedSubject,
+      count: GAME_LENGTH
+    });
     resetCupMatch();
     showScreen("cup");
     renderCupQuestion();
@@ -947,6 +1118,7 @@
     elements.cupFeedbackPanel.className = "feedback-panel";
     elements.cupNextButton.hidden = true;
     createOptionButtons(elements.cupOptionsList, question, answerCupQuestion);
+    recordQuestionUse("cup", question);
     updateCupScoreboard();
   }
 
@@ -1069,8 +1241,14 @@
       return;
     }
 
+    reviewMode = false;
+    finalMode = false;
     markSubjectPlayed(selectedSubject, "shooter");
-    shooterQuestions = shuffle(subjectQuestions);
+    shooterQuestions = createQuestionBag(subjectQuestions, {
+      mode: "shooter",
+      subject: selectedSubject,
+      count: SHOOTER_QUESTION_LIMIT
+    });
     resetShooterMission();
     showScreen("shooter");
     renderShooterQuestion();
@@ -1078,8 +1256,12 @@
 
   function getShooterQuestion() {
     if (shooterQuestionIndex >= shooterQuestions.length) {
-      shooterQuestions = shuffle(subjectQuestions);
-      shooterQuestionIndex = 0;
+      shooterQuestions.push(...createQuestionBag(subjectQuestions, {
+        mode: "shooter",
+        subject: selectedSubject,
+        count: SHOOTER_QUESTION_LIMIT,
+        excludeIds: shooterQuestions.map((question) => question.id)
+      }));
     }
 
     return shooterQuestions[shooterQuestionIndex];
@@ -1106,6 +1288,7 @@
     elements.shooterFeedbackPanel.className = "feedback-panel";
     elements.shooterNextButton.hidden = true;
     createOptionButtons(elements.shooterOptionsList, question, answerShooterQuestion);
+    recordQuestionUse("shooter", question);
     updateShooterHud();
   }
 
@@ -1241,20 +1424,26 @@
 
     answered = false;
     elements.gameScreen.classList.toggle("is-error-review", reviewMode);
-    elements.gameEyebrow.textContent = reviewMode ? "Revisão dos erros" : "Explorando";
-    elements.currentSubject.textContent = reviewMode ? `${question.subject} · revisão` : question.subject;
-    elements.phaseLabel.textContent = reviewMode ? "Questão" : "Fase";
-    elements.blockLabel.textContent = reviewMode ? "Pendência atual" : "Bloco atual";
+    elements.gameScreen.classList.toggle("is-final-exam", finalMode);
+    elements.gameEyebrow.textContent = reviewMode ? "Revisão dos erros" : finalMode ? "Simulado Final" : "Explorando";
+    elements.currentSubject.textContent = reviewMode
+      ? `${question.subject} · revisão`
+      : finalMode ? `${question.subject} · simulado` : question.subject;
+    elements.phaseLabel.textContent = reviewMode || finalMode ? "Questão" : "Fase";
+    elements.blockLabel.textContent = reviewMode ? "Pendência atual" : finalMode ? "Questão do simulado" : "Bloco atual";
     elements.topicBadge.textContent = question.topic;
     elements.difficultyBadge.textContent = question.difficulty;
     elements.difficultyBadge.className = `badge ${reward.className}`;
     elements.questionTitle.textContent = question.question;
-    elements.blockIcon.textContent = reviewMode ? "🧠" : "⛏️";
-    elements.blockIcon.className = reviewMode ? "mine-block block-review" : `mine-block block-${reward.resource}`;
+    elements.blockIcon.textContent = reviewMode ? "🧠" : finalMode ? "📝" : "⛏️";
+    elements.blockIcon.className = reviewMode
+      ? "mine-block block-review"
+      : finalMode ? "mine-block block-final" : `mine-block block-${reward.resource}`;
     elements.feedbackPanel.hidden = true;
     elements.feedbackPanel.className = "feedback-panel";
     elements.nextButton.hidden = true;
     createOptionButtons(elements.optionsList, question, answerQuestion);
+    recordQuestionUse(reviewMode ? "review" : finalMode ? "final" : "mine", question);
     updateHud();
   }
 
@@ -1274,6 +1463,11 @@
         recordPersistentAnswer(question, true, { mastered: true });
         elements.feedbackTitle.textContent = "Questão dominada! Ela saiu da sua lista de revisão.";
         elements.blockIcon.textContent = "✅";
+      } else if (finalMode) {
+        correctCount += 1;
+        recordPersistentAnswer(question, true);
+        elements.feedbackTitle.textContent = "Resposta correta! Ponto confirmado no simulado.";
+        elements.blockIcon.textContent = "✅";
       } else {
         const reward = awardQuestion(question);
         elements.feedbackTitle.textContent = `Bloco minerado! +${reward.xp} XP e 1 ${reward.label}.`;
@@ -1281,11 +1475,13 @@
       }
       elements.blockIcon.classList.add("mined");
     } else {
-      if (reviewMode) {
+      if (reviewMode || finalMode) {
         wrongCount += 1;
         currentMistakes.push({ question, selectedIndex });
         recordPersistentAnswer(question, false);
-        elements.feedbackTitle.textContent = `Ainda precisa revisar. Resposta correta: ${question.options[question.answer]}`;
+        elements.feedbackTitle.textContent = finalMode
+          ? `Resposta incorreta. A correta é: ${question.options[question.answer]}`
+          : `Ainda precisa revisar. Resposta correta: ${question.options[question.answer]}`;
       } else {
         recordMistake(question, selectedIndex);
         elements.feedbackTitle.textContent = `O bloco resistiu. Resposta correta: ${question.options[question.answer]}`;
@@ -1298,8 +1494,8 @@
     elements.feedbackExplanation.textContent = question.explanation;
     elements.feedbackPanel.hidden = false;
     elements.nextButton.textContent = currentIndex === sessionQuestions.length - 1
-      ? reviewMode ? "Concluir revisão" : "Enfrentar o Boss"
-      : reviewMode ? "Próxima pendência →" : "Próximo bloco →";
+      ? reviewMode ? "Concluir revisão" : finalMode ? "Ver resultado" : "Enfrentar o Boss"
+      : reviewMode ? "Próxima pendência →" : finalMode ? "Próxima questão →" : "Próximo bloco →";
     elements.nextButton.hidden = false;
     updateHud();
     elements.nextButton.focus();
@@ -1329,6 +1525,8 @@
     if (currentIndex >= sessionQuestions.length - 1) {
       if (reviewMode) {
         showResults();
+      } else if (finalMode) {
+        showFinalExamResults();
       } else {
         startBossBattle();
       }
@@ -1352,7 +1550,15 @@
   function getCurrentBossQuestion() {
     if (bossQuestionIndex >= bossQuestions.length) {
       const eligible = subjectQuestions.filter((question) => question.difficulty !== "fácil");
-      bossQuestions.push(...shuffle(eligible));
+      bossQuestions.push(...createQuestionBag(eligible, {
+        mode: "boss",
+        subject: selectedSubject,
+        count: BOSS_QUESTION_LIMIT,
+        excludeIds: [
+          ...sessionQuestions.map((question) => question.id),
+          ...bossQuestions.map((question) => question.id)
+        ]
+      }));
     }
 
     return bossQuestions[bossQuestionIndex];
@@ -1376,6 +1582,7 @@
     elements.bossFeedbackPanel.className = "feedback-panel";
     elements.bossNextButton.hidden = true;
     createOptionButtons(elements.bossOptionsList, question, answerBossQuestion);
+    recordQuestionUse("boss", question);
     updateBossHud();
   }
 
@@ -1524,6 +1731,25 @@
     showScreen("review-result");
   }
 
+  function showFinalExamResults() {
+    const total = correctCount + wrongCount;
+    const percentage = total > 0 ? Math.round((correctCount / total) * 100) : 0;
+
+    saveBestModeScore("final", correctCount);
+    elements.finalExamCorrect.textContent = String(correctCount);
+    elements.finalExamWrong.textContent = String(wrongCount);
+    elements.finalExamPercentage.textContent = `${percentage}%`;
+    elements.finalResultMessage.textContent = percentage >= 70
+      ? `Bom resultado em ${selectedSubject}. Continue revisando os pontos que errou.`
+      : `O simulado mostrou quais temas de ${selectedSubject} precisam de mais revisão.`;
+    renderMistakeCards(
+      elements.finalExamMistakesList,
+      currentMistakes,
+      "Simulado perfeito! Nenhuma questão ficou pendente."
+    );
+    showScreen("final-result");
+  }
+
   function showResults() {
     if (reviewMode) {
       showReviewResults();
@@ -1564,6 +1790,7 @@
 
   function returnToStart() {
     reviewMode = false;
+    finalMode = false;
     reviewCorrectedQuestions = [];
     selectedSubject = "";
     subjectQuestions = [];
@@ -1602,6 +1829,8 @@
   elements.shooterQuitButton.addEventListener("click", returnToStart);
   elements.shooterPlayAgainButton.addEventListener("click", startShooterGame);
   elements.shooterMenuButton.addEventListener("click", returnToStart);
+  elements.finalExamPlayAgainButton.addEventListener("click", startFinalExam);
+  elements.finalExamMenuButton.addEventListener("click", returnToStart);
 
   populateSubjects();
   selectGameMode("mine");

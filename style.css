@@ -375,6 +375,11 @@ h1 span {
   background: linear-gradient(145deg, rgba(143, 91, 38, 0.52), var(--cave-900));
 }
 
+.mode-card-final.is-selected {
+  border-color: #b7a4ff;
+  background: linear-gradient(145deg, rgba(79, 61, 143, 0.54), var(--cave-900));
+}
+
 .mode-icon {
   display: grid;
   width: 46px;
@@ -519,6 +524,12 @@ select {
 .button-review {
   border-color: #f1c784;
   background: linear-gradient(#b97835, #75461f);
+  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.24), 0 5px 14px rgba(0, 0, 0, 0.24);
+}
+
+.button-final {
+  border-color: #c7b9ff;
+  background: linear-gradient(#7662c5, #44347f);
   box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.24), 0 5px 14px rgba(0, 0, 0, 0.24);
 }
 
@@ -742,6 +753,7 @@ select {
 .block-gold { background: linear-gradient(135deg, var(--gold), var(--gold-dark)); }
 .block-diamond { background: linear-gradient(135deg, var(--diamond), var(--diamond-dark)); }
 .block-review { background: linear-gradient(135deg, #c18442, #70421f); }
+.block-final { background: linear-gradient(135deg, #7662c5, #3e306f); }
 
 .mine-block.mined,
 .mine-block.broken {
@@ -771,6 +783,28 @@ select {
 
 .game-screen.is-error-review .question-card::before {
   background: linear-gradient(90deg, #75461f, #e9b86e, #75461f);
+}
+
+.game-screen.is-final-exam .hud {
+  grid-template-columns: 1fr;
+}
+
+.game-screen.is-final-exam .hud-life,
+.game-screen.is-final-exam .hud-xp,
+.game-screen.is-final-exam .resources-bar {
+  display: none;
+}
+
+.game-screen.is-final-exam .progress-bar {
+  background: linear-gradient(90deg, #44347f, #b7a4ff);
+}
+
+.game-screen.is-final-exam .question-card {
+  border-color: #7662c5;
+}
+
+.game-screen.is-final-exam .question-card::before {
+  background: linear-gradient(90deg, #44347f, #b7a4ff, #44347f);
 }
 
 .block-label {
@@ -1098,9 +1132,11 @@ select {
 .progress-resources,
 .best-score-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
+
+.progress-resources { grid-template-columns: repeat(3, 1fr); }
+.best-score-grid { grid-template-columns: repeat(4, 1fr); }
 
 .progress-resources > span,
 .best-score-grid > article {
@@ -1879,6 +1915,42 @@ select {
 
 .result-actions .button { width: 100%; }
 
+/* Simulado Final */
+.final-result-screen {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: clamp(22px, 5vw, 38px);
+  border: 1px solid #7662c5;
+  border-radius: 12px;
+  background:
+    linear-gradient(rgba(22, 19, 38, 0.96), rgba(13, 15, 23, 0.98)),
+    repeating-linear-gradient(45deg, rgba(183, 164, 255, 0.04) 0 18px, transparent 18px 36px);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.final-result-screen h2 {
+  margin: 0;
+  font-size: clamp(1.55rem, 5vw, 2.35rem);
+}
+
+.final-result-screen .eyebrow { color: #b7a4ff; }
+
+.final-result-icon {
+  display: grid;
+  width: 82px;
+  height: 82px;
+  margin: 0 auto 18px;
+  place-items: center;
+  border: 2px solid #7662c5;
+  border-radius: 12px;
+  background: #35285f;
+  box-shadow: 0 0 28px rgba(183, 164, 255, 0.2);
+  font-size: 2.6rem;
+}
+
+.final-result-grid .result-stat strong { color: #b7a4ff; }
+
 /* Revisão dos Erros */
 .review-result-screen {
   max-width: 880px;
@@ -2234,6 +2306,10 @@ noscript {
   }
 
   .shooter-result-screen {
+    padding: 22px 14px;
+  }
+
+  .final-result-screen {
     padding: 22px 14px;
   }
 

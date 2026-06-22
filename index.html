@@ -62,6 +62,10 @@
             <span class="mode-icon" aria-hidden="true">🎯</span>
             <span><strong>Quiz Shooter</strong><small>Elimine bugs com respostas certeiras.</small></span>
           </button>
+          <button class="mode-card mode-card-final" type="button" data-game-mode="final" aria-pressed="false">
+            <span class="mode-icon" aria-hidden="true">📝</span>
+            <span><strong>Simulado Final</strong><small>Enfrente 20 questões sem repetir as recentes.</small></span>
+          </button>
           <button class="mode-card mode-card-review" type="button" data-game-mode="review" aria-pressed="false">
             <span class="mode-icon" aria-hidden="true">🧠</span>
             <span><strong>Revisão dos Erros</strong><small>Domine as questões que ainda estão pendentes.</small></span>
@@ -142,6 +146,7 @@
           <article><span>⛏️ Mina da Prova</span><strong id="best-mine-score">—</strong><small>XP em uma expedição</small></article>
           <article><span>⚽ Copa da Revisão</span><strong id="best-cup-score">—</strong><small>gols em uma partida</small></article>
           <article><span>🎯 Quiz Shooter</span><strong id="best-shooter-score">—</strong><small>acertos em uma missão</small></article>
+          <article><span>📝 Simulado Final</span><strong id="best-final-score">—</strong><small>acertos em 20 questões</small></article>
         </div>
       </section>
 
@@ -515,6 +520,29 @@
       <div class="result-actions">
         <button id="cup-play-again-button" class="button button-cup" type="button">Nova partida</button>
         <button id="cup-menu-button" class="button button-secondary" type="button">Voltar ao menu</button>
+      </div>
+    </section>
+
+    <section id="final-result-screen" class="screen final-result-screen" hidden aria-labelledby="final-result-title">
+      <div class="final-result-icon" aria-hidden="true">📝</div>
+      <p class="eyebrow">Simulado encerrado</p>
+      <h2 id="final-result-title">Resultado do Simulado Final</h2>
+      <p id="final-result-message" class="result-message"></p>
+
+      <div class="result-grid final-result-grid">
+        <div class="result-stat"><span>Acertos</span><strong id="final-exam-correct">0</strong></div>
+        <div class="result-stat"><span>Erros</span><strong id="final-exam-wrong">0</strong></div>
+        <div class="result-stat"><span>Aproveitamento</span><strong id="final-exam-percentage">0%</strong></div>
+      </div>
+
+      <section class="mistakes-section" aria-labelledby="final-exam-mistakes-title">
+        <h3 id="final-exam-mistakes-title">Questões para revisar</h3>
+        <div id="final-exam-mistakes-list" class="mistakes-list"></div>
+      </section>
+
+      <div class="result-actions">
+        <button id="final-exam-play-again-button" class="button button-final" type="button">Novo simulado</button>
+        <button id="final-exam-menu-button" class="button button-secondary" type="button">Voltar ao menu</button>
       </div>
     </section>
 
